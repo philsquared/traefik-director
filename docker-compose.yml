@@ -1,0 +1,29 @@
+# Set the follow env vars:
+# SERVICE_NAME=myredirect
+# OLD_DOMAIN=old.example.com
+# NEW_DOMAIN=new.example.com
+
+services:
+  redirect:
+    image: traefik/whoami  # lightweight placeholder, never actually hit
+    networks:
+      - traefik_nw
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=shared_traefik_nw"
+
+      # Catch all traffic for old domain
+      - "traefik.http.routers.${SERVICE_NAME}-redirect.rule=Host(`${OLD_DOMAIN}`)"
+      - "traefik.http.routers.${SERVICE_NAME}-redirect.entrypoints=websecure"
+      - "traefik.http.routers.${SERVICE_NAME}-redirect.tls.certresolver=myresolver"
+      - "traefik.http.routers.${SERVICE_NAME}-redirect.middlewares=${SERVICE_NAME}-redirect"
+
+      # Redirect to new domain (preserving path)
+      - "traefik.http.middlewares.${SERVICE_NAME}-redirect.redirectregex.regex=^https?://[^/]+(.*)"
+      - "traefik.http.middlewares.${SERVICE_NAME}-redirect.redirectregex.replacement=https://${NEW_DOMAIN}$${1}"
+      - "traefik.http.middlewares.${SERVICE_NAME}-redirect.redirectregex.permanent=true"
+
+networks:
+  traefik_nw:
+    name: shared_traefik_nw
+    external: true
